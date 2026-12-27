@@ -48,8 +48,11 @@ delimited_line = !delimited_end desc_line
 delimited_end = divider / block_end  // Stop at block end so that a missing divider can't consume the next block
 divider = INDENT "--" EOL
 
-desc_line = desc_comment / desc_text
+desc_line = desc_comment / desc_image / desc_text
 desc_comment = SP* COMMENT '\n'
+// An image reference is a file name in angle brackets on a line by itself: <R152-10.png>
+// The path is relative to the location of the xcm file. Anything else in angle brackets is just text.
+desc_image = r'(?i) *<[^<>:\n]+\.(png|jpg|jpeg|gif|svg|pdf)>' EOL
 desc_text = r'.*\n'  // Any text, possibly blank, up to and including the newline
 // ---
 

@@ -9,6 +9,11 @@ these keys. A key is present only if the modeler has supplied the corresponding 
     relationship -- 'description'
 
 Each value is a single string with line breaks and blank lines preserved and any common indentation removed.
+
+If a description references any image files, there is also a 'description_images' (or 'id_description_images') key.
+Its value is a list of file names, relative to the location of the xcm file, in order of appearance.
+Each reference also remains in the description text, on its own line as <file name>, to mark the image's position.
+The parser does not verify that the image files exist.
 """
 
 from arpeggio import PTNodeVisitor
@@ -19,6 +24,8 @@ ID_a = namedtuple('ID_a', 'number superid')
 """Class identifier"""
 Subsystem_a = namedtuple('Subsystem_a', 'subsystem domain classes rels metadata')
 """Complete subsystem class model along with subsystem and metadata header and domain data"""
+ImageLine = namedtuple('ImageLine', 'text file')
+"""A description line that references an image file (used only within this visitor)"""
 
 class SubsystemVisitor(PTNodeVisitor):
 
@@ -163,11 +170,15 @@ class SubsystemVisitor(PTNodeVisitor):
         Combine description lines into a single string
 
         :param key: The dictionary key for this description
-        :param lines: Text lines, each ending with a newline
-        :return: Description keyed by name, or an empty dictionary if there is no actual text
+        :param lines: Text lines, each ending with a newline, and image lines
+        :return: Description and any image file names keyed by name, or an empty dictionary if there is no actual text
         """
-        text = dedent(''.join(lines)).strip()
-        return {key: text} if text else {}
+        images = [line.file for line in lines if isinstance(line, ImageLine)]
+        text = dedent(''.join(line.text if isinstance(line, ImageLine) else line for line in lines)).strip()
+        items = {key: text} if text else {}
+        if images:
+            items[f'{key}_images'] = images
+        return items
 
     @classmethod
     def visit_class_description(cls, node, children):
@@ -193,6 +204,12 @@ class SubsystemVisitor(PTNodeVisitor):
     def visit_desc_comment(cls, node, children):
         """ SP* COMMENT '\\n' """
         return None
+
+    @classmethod
+    def visit_desc_image(cls, node, children):
+        """ r' *<file name>' EOL """
+        ref = children[0]
+        return ImageLine(text=ref + '\n', file=ref.strip()[1:-1])
 
     @classmethod
     def visit_desc_text(cls, node, children):

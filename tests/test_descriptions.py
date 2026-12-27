@@ -21,7 +21,7 @@ def parse(tmp_path, text):
 def without_descriptions(item):
     """Recursively strip all description keys"""
     if isinstance(item, dict):
-        return {k: without_descriptions(v) for k, v in item.items() if k not in ('description', 'id_description')}
+        return {k: without_descriptions(v) for k, v in item.items() if not k.startswith(('description', 'id_description'))}
     if type(item) is not str and hasattr(item, '__iter__') and not isinstance(item, tuple):
         return [without_descriptions(i) for i in item]
     return item
@@ -39,11 +39,25 @@ def test_described_model():
         {'Inner division traversable', 'Outer division traversable'}
     assert attrs['Inner division traversable']['default_value'] == 'false'
     assert attrs['Inner division traversable']['description'].endswith("is True, otherwise, false.")
-    assert [r['rnum'] for r in result.rels if 'description' in r] == ['R150']
+    assert [r['rnum'] for r in result.rels if 'description' in r] == ['R150', 'R152', 'R157']
     r150 = result.rels[0]['description']
     assert len(r150.split('\n\n')) == 4  # Paragraphs preserved
     assert '“Highway 1”' in r150
     assert not any(line.startswith(' ') for line in r150.splitlines())  # Indentation removed
+
+
+def test_described_model_images():
+    path = Path(__file__).parent / "models/ego_descriptions.xcm"
+    result = ClassModelParser.parse_file(file_input=path, debug=False)
+    images = {i.get('rnum', i.get('name')): i['description_images']
+              for i in [*result.classes, *result.rels] if 'description_images' in i}
+    assert images == {
+        'Lane Change Behavior Specification': ['lane-change-behavior-specification-10.png'],
+        'R152': ['R152-10.png'],
+        'R157': ['R157-10.png'],
+    }
+    r152 = next(r for r in result.rels if r['rnum'] == 'R152')
+    assert '\n\n<R152-10.png>\n\n' in r152['description']  # Position is marked in the text
 
 
 def test_descriptions_only_add_keys(tmp_path):
@@ -73,6 +87,11 @@ def test_each_relationship_type(tmp_path, rel):
     ("description\n\n", {}),
     ("description\nattributes of interest, see https://modelint.com\n    // note to self\nmore\n",
      {'description': 'attributes of interest, see https://modelint.com\nmore'}),
+    ("description\n<a.png>\ntext\n<images/My pic.JPG>  // comment\nidentifiers\n<b.svg>\n",
+     {'description': '<a.png>\ntext\n<images/My pic.JPG>', 'description_images': ['a.png', 'images/My pic.JPG'],
+      'id_description': '<b.svg>', 'id_description_images': ['b.svg']}),
+    ("description\nInline <a.png> and\n<subclass>\n<https://x.com/a.png>\n",
+     {'description': 'Inline <a.png> and\n<subclass>\n<https://x.com/a.png>'}),
 ])
 def test_class_sections(tmp_path, sections, expected):
     c = parse(tmp_path, f"class A\n{sections}attributes\n    ID : ID {{I}}\n--\n").classes[0]
