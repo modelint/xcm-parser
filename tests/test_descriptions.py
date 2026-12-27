@@ -52,12 +52,12 @@ def test_described_model_images():
     images = {i.get('rnum', i.get('name')): i['description_images']
               for i in [*result.classes, *result.rels] if 'description_images' in i}
     assert images == {
-        'Lane Change Behavior Specification': ['lane-change-behavior-specification-10.png'],
-        'R152': ['R152-10.png'],
-        'R157': ['R157-10.png'],
+        'Lane Change Behavior Specification': ['images/lane-change-behavior-specification-10.png'],
+        'R152': ['images/R152-10.png'],
+        'R157': ['images/R157-10.png'],
     }
     r152 = next(r for r in result.rels if r['rnum'] == 'R152')
-    assert '\n\n<R152-10.png>\n\n' in r152['description']  # Position is marked in the text
+    assert '\n\n<images/R152-10.png>\n\n' in r152['description']  # Position is marked in the text
 
 
 def test_descriptions_only_add_keys(tmp_path):
@@ -87,9 +87,10 @@ def test_each_relationship_type(tmp_path, rel):
     ("description\n\n", {}),
     ("description\nattributes of interest, see https://modelint.com\n    // note to self\nmore\n",
      {'description': 'attributes of interest, see https://modelint.com\nmore'}),
-    ("description\n<a.png>\ntext\n<images/My pic.JPG>  // comment\nidentifiers\n<b.svg>\n",
-     {'description': '<a.png>\ntext\n<images/My pic.JPG>', 'description_images': ['a.png', 'images/My pic.JPG'],
-      'id_description': '<b.svg>', 'id_description_images': ['b.svg']}),
+    ("description\n<a.png>\ntext\n<other/My pic.JPG>  // comment\n<./c.png>\nidentifiers\n<b.svg>\n",
+     {'description': '<images/a.png>\ntext\n<other/My pic.JPG>\n<./c.png>',
+      'description_images': ['images/a.png', 'other/My pic.JPG', './c.png'],
+      'id_description': '<images/b.svg>', 'id_description_images': ['images/b.svg']}),
     ("description\nInline <a.png> and\n<subclass>\n<https://x.com/a.png>\n",
      {'description': 'Inline <a.png> and\n<subclass>\n<https://x.com/a.png>'}),
 ])

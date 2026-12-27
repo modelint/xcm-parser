@@ -11,8 +11,9 @@ these keys. A key is present only if the modeler has supplied the corresponding 
 Each value is a single string with line breaks and blank lines preserved and any common indentation removed.
 
 If a description references any image files, there is also a 'description_images' (or 'id_description_images') key.
-Its value is a list of file names, relative to the location of the xcm file, in order of appearance.
-Each reference also remains in the description text, on its own line as <file name>, to mark the image's position.
+Its value is a list of file paths, relative to the location of the xcm file, in order of appearance.
+Each reference also remains in the description text, on its own line as <file path>, to mark the image's position.
+A file name specified without any folder is in the standard images folder, so <a.png> is output as <images/a.png>
 The parser does not verify that the image files exist.
 """
 
@@ -24,6 +25,8 @@ ID_a = namedtuple('ID_a', 'number superid')
 """Class identifier"""
 Subsystem_a = namedtuple('Subsystem_a', 'subsystem domain classes rels metadata')
 """Complete subsystem class model along with subsystem and metadata header and domain data"""
+IMAGE_FOLDER = 'images'
+"""Standard name of the folder, next to the xcm file, where image files are found by default"""
 ImageLine = namedtuple('ImageLine', 'text file')
 """A description line that references an image file (used only within this visitor)"""
 
@@ -208,8 +211,10 @@ class SubsystemVisitor(PTNodeVisitor):
     @classmethod
     def visit_desc_image(cls, node, children):
         """ r' *<file name>' EOL """
-        ref = children[0]
-        return ImageLine(text=ref + '\n', file=ref.strip()[1:-1])
+        indent, file = children[0][:-1].split('<')
+        if '/' not in file:
+            file = f"{IMAGE_FOLDER}/{file}"
+        return ImageLine(text=f"{indent}<{file}>\n", file=file)
 
     @classmethod
     def visit_desc_text(cls, node, children):
