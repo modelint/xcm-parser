@@ -277,5 +277,5 @@ relationships
     is desired entrance for, 1c Approach
     1 Approach Lane
     Approach Lane.ID -> Approach.ID
-    Approach Lane.(Inside division, Outside division, Road Segment) -> Driving Lane.(Inside division, Outside division, Road segment)
+    Approach Lane.(Inside division, Outside division, Road segment) -> Driving Lane.(Inside division, Outside division, Road segment)
 --
