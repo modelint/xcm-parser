@@ -21,7 +21,7 @@ text_item = ':' SP* r'.*' // Field content can be any text
 
 // Classes
 class_set = class_block*  // All classes in the subsystem
-class_block = class_header ee_header? attr_block block_end
+class_block = class_header ee_header? class_description? id_description? attr_block block_end
 class_header = "class" SP class_name class_alias? import? EOL*
 class_name = icaps_name
 class_alias = ',' SP+ acword
@@ -31,10 +31,32 @@ class_name = icaps_name
 // EE
 ee_header = "ee" SP acaps_name EOL*
 
+// Descriptions
+// ---
+// All descriptions are optional and informal. Text is taken verbatim, including blank lines, except that any
+// line starting with a comment is dropped. (An inline // is kept so that a URL, for example, is not truncated)
+//
+// Class and identifier descriptions are sections that end where the next class section begins
+class_description = "description" EOL section_line*  // What the class represents
+id_description = "identifiers" EOL section_line*  // Intention and significance of the identifiers
+section_line = !section_end desc_line
+section_end = (("identifiers" / "attributes") EOL) / "--"  // Stop at block end so we can't run into the next class
+
+// Attribute and relationship descriptions are delimited above and below by an indented divider
+delimited_description = divider delimited_line* divider EOL*
+delimited_line = !delimited_end desc_line
+delimited_end = divider / block_end  // Stop at block end so that a missing divider can't consume the next block
+divider = INDENT "--" EOL
+
+desc_line = desc_comment / desc_text
+desc_comment = SP* COMMENT '\n'
+desc_text = r'.*\n'  // Any text, possibly blank, up to and including the newline
+// ---
+
 // Attributes
 attr_block = attr_header attribute+ // A set of attributes
 attr_header = "attributes" EOL*
-attribute = INDENT derived? attr_name (' : ' type_name)? (SP attr_tags)? default_value? EOL*
+attribute = INDENT derived? attr_name (' : ' type_name)? (SP attr_tags)? default_value? EOL* delimited_description?
 default_value = SP '=' SP dval
 derived = '/'
 attr_name = icaps_name
@@ -48,7 +70,7 @@ rtag = 'O'? 'R' ordinal 'c'? // Relationship number and optional c constraint si
 // ---
 rel_section = relationship_header rel*  // All relationships in the subsystem
 relationship_header = "relationships" EOL*
-rel = rname (ordinal_rel / binary_rel / gen_rel) block_end  // A rel is an ordinal, association or a generalization
+rel = rname (ordinal_rel / binary_rel / gen_rel) delimited_description? block_end  // A rel is an ordinal, association or a generalization
 rname = INDENT rnum EOL*  // Name of a rel is its rnum
 
 // Ordinal

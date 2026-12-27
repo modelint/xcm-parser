@@ -1,7 +1,19 @@
-""" class_model_visitor.py """
+"""
+class_model_visitor.py
+
+Optional informal descriptions are added to the parsed class, attribute, and relationship dictionaries using
+these keys. A key is present only if the modeler has supplied the corresponding text:
+
+    class -- 'description', 'id_description'
+    attribute -- 'description'
+    relationship -- 'description'
+
+Each value is a single string with line breaks and blank lines preserved and any common indentation removed.
+"""
 
 from arpeggio import PTNodeVisitor
 from collections import namedtuple
+from textwrap import dedent
 
 ID_a = namedtuple('ID_a', 'number superid')
 """Class identifier"""
@@ -104,13 +116,15 @@ class SubsystemVisitor(PTNodeVisitor):
     @classmethod
     def visit_class_block(cls, node, children):
         """
-        class_header ee_header? attr_block block_end
+        class_header ee_header? class_description? id_description? attr_block block_end
         """
         ch = children.results['class_header'][0]
         ablock = children.results['attr_block'][0]
         eeheader = children.results.get('ee_header')
         eeheader = {} if not eeheader else { 'ee' : eeheader[0] }
-        return ch | ablock | eeheader
+        cdesc = children.results.get('class_description', [{}])[0]
+        id_desc = children.results.get('id_description', [{}])[0]
+        return ch | ablock | eeheader | cdesc | id_desc
 
     @classmethod
     def visit_class_name(cls, node, children):
@@ -142,6 +156,49 @@ class SubsystemVisitor(PTNodeVisitor):
         """
         return children[0]
 
+    # Descriptions
+    @staticmethod
+    def description_item(key, lines):
+        """
+        Combine description lines into a single string
+
+        :param key: The dictionary key for this description
+        :param lines: Text lines, each ending with a newline
+        :return: Description keyed by name, or an empty dictionary if there is no actual text
+        """
+        text = dedent(''.join(lines)).strip()
+        return {key: text} if text else {}
+
+    @classmethod
+    def visit_class_description(cls, node, children):
+        """ "description" EOL section_line* """
+        return cls.description_item('description', children)
+
+    @classmethod
+    def visit_id_description(cls, node, children):
+        """ "identifiers" EOL section_line* """
+        return cls.description_item('id_description', children)
+
+    @classmethod
+    def visit_delimited_description(cls, node, children):
+        """ divider delimited_line* divider EOL* """
+        return cls.description_item('description', children)
+
+    @classmethod
+    def visit_divider(cls, node, children):
+        """ INDENT "--" EOL """
+        return None
+
+    @classmethod
+    def visit_desc_comment(cls, node, children):
+        """ SP* COMMENT '\\n' """
+        return None
+
+    @classmethod
+    def visit_desc_text(cls, node, children):
+        """ r'.*\\n' """
+        return node.value
+
     # Attributes
     @classmethod
     def visit_attr_block(cls, node, children):
@@ -150,7 +207,7 @@ class SubsystemVisitor(PTNodeVisitor):
 
     @classmethod
     def visit_attribute(cls, node, children):
-        """ INDENT derived? attr_name (' : ' type_name)? (SP attr_tags)? EOL """
+        """ INDENT derived? attr_name (' : ' type_name)? (SP attr_tags)? default_value? EOL* delimited_description? """
         derived = True if children.results.get('derived') else False
         c = children[1:] if derived else children  # Skip over derived child
         items = {k: v for d in c for k, v in d.items()}
@@ -237,8 +294,9 @@ class SubsystemVisitor(PTNodeVisitor):
 
     @classmethod
     def visit_rel(cls, node, children):
-        """ rname (ordinal_rel / binary_rel / gen_rel) block_end """
-        return {**children[0], **children[1]}
+        """ rname (ordinal_rel / binary_rel / gen_rel) delimited_description? block_end """
+        items = {k: v for d in children for k, v in d.items()}
+        return items
 
     @classmethod
     def visit_rname(cls, node, children):

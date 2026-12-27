@@ -62,7 +62,7 @@ class ClassModelParser:
 
         # Read the class model file
         try:
-            cls.model_text = open(file_input, 'r').read() + '\n'
+            cls.model_text = open(file_input, 'r', encoding='utf-8').read() + '\n'
             # At least one newline at end simplifies grammar rules
         except OSError as e:
             raise ModelInputFileOpen(file_input)
